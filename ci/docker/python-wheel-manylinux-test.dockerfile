@@ -17,14 +17,49 @@
 
 ARG arch
 ARG python
-FROM ${arch}/python:${python}
+
+# minio server + mc client at the releases ci/scripts/install_minio.sh pins:
+# dl.min.io no longer serves community MinIO binaries (HTTP 410), so build
+# those exact releases from source
+FROM golang:1.22-bookworm AS minio-build
+RUN go install -ldflags="-X github.com/minio/minio/cmd.ReleaseTag=RELEASE.2022-05-26T05-48-41Z -X github.com/minio/minio/cmd.Version=2022-05-26T05:48:41Z" \
+      github.com/minio/minio@RELEASE.2022-05-26T05-48-41Z && \
+    go install -ldflags="-X github.com/minio/mc/cmd.ReleaseTag=RELEASE.2022-05-09T04-08-26Z -X github.com/minio/mc/cmd.Version=2022-05-09T04:08:26Z" \
+      github.com/minio/mc@RELEASE.2022-05-09T04-08-26Z
+
+# bookworm: the base the floating tag pointed at when 16.1.0 was released
+# (newer bases ship no time zone database, which the ORC reader aborts on)
+FROM ${arch}/python:${python}-bookworm
 
 # RUN pip install --upgrade pip
 
 # pandas doesn't provide wheel for aarch64 yet, so cache the compiled
 # test dependencies in a docker image
+ARG pip_index_url=https://pypi.org/simple
 COPY python/requirements-wheel-test.txt /arrow/python/
-RUN pip install -r /arrow/python/requirements-wheel-test.txt
+RUN PIP_INDEX_URL=${pip_index_url} pip install -r /arrow/python/requirements-wheel-test.txt
 
 COPY ci/scripts/install_gcs_testbench.sh /arrow/ci/scripts/
 RUN PYTHON=python /arrow/ci/scripts/install_gcs_testbench.sh default
+
+# Optional test dependencies, so the suite exercises them instead of
+# skipping: gdb (test_gdb), the minio server + mc client built above (S3
+# filesystem tests), and the Python packages the tests importorskip. numpy
+# stays at the version requirements-wheel-test.txt pinned.
+RUN apt-get update -y -q && \
+    apt-get install -y -q --no-install-recommends gdb && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=minio-build /go/bin/minio /go/bin/mc /usr/local/bin/
+RUN minio --version && mc --version && gdb --version | head -1
+# scipy/sparse: numba must support the numpy pinned by
+# requirements-wheel-test.txt, so pick the numba release per numpy (numba
+# 0.59.1 for Python 3.12 / numpy 1.26); the last line fails the build if any
+# of them still cannot be imported.
+RUN pip freeze | grep -i '^numpy==' > /tmp/test-constraints.txt && \
+    PIP_INDEX_URL=${pip_index_url} pip install --prefer-binary -c /tmp/test-constraints.txt \
+      cloudpickle fsspec "s3fs[boto3]" minio && \
+    PIP_INDEX_URL=${pip_index_url} pip install --only-binary :all: -c /tmp/test-constraints.txt scipy && \
+    NUMBA=$(python -c "import numpy; print({'1.19': '0.53.1', '1.21': '0.56.4', '1.23': '0.57.1', '1.26': '0.59.1'}['.'.join(numpy.__version__.split('.')[:2])])") && \
+    PIP_INDEX_URL=${pip_index_url} pip install --only-binary :all: -c /tmp/test-constraints.txt "numba==$NUMBA" "sparse==0.14.0" && \
+    python -c "import cloudpickle, fsspec, s3fs, minio, scipy.sparse, sparse, numba, scipy; print('optional test deps OK: scipy', scipy.__version__, 'sparse', sparse.__version__, 'numba', numba.__version__)" && \
+    pip list

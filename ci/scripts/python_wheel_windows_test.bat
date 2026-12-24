@@ -60,11 +60,12 @@ python -c "import pyarrow.orc" || exit /B 1
 python -c "import pyarrow.parquet" || exit /B 1
 python -c "import pyarrow.substrait" || exit /B 1
 
-@rem Download IANA Timezone Database for ORC C++
-curl https://cygwin.osuosl.org/noarch/release/tzdata/tzdata-2024a-1.tar.xz --output tzdata.tar.xz || exit /B
-mkdir %USERPROFILE%\Downloads\test\tzdata
-arc unarchive tzdata.tar.xz %USERPROFILE%\Downloads\test\tzdata
-set TZDIR=%USERPROFILE%\Downloads\test\tzdata\usr\share\zoneinfo
+@rem IANA Timezone Database for ORC C++: the cygwin tzdata-2024a-1 tarball
+@rem this script downloaded is no longer served (HTTP 404), so use the compiled
+@rem zoneinfo files of the tzdata package requirements-wheel-test.txt installs
+for /f "delims=" %%i in ('python -c "import os, tzdata; print(os.path.join(os.path.dirname(tzdata.__file__), 'zoneinfo'))"') do set "TZDIR=%%i"
+if not exist "%TZDIR%\UTC" exit /B 1
+echo TZDIR=%TZDIR%
 
 @REM Execute unittest
 pytest -r s --pyargs pyarrow || exit /B 1

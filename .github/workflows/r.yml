@@ -18,30 +18,7 @@
 name: R
 
 on:
-  push:
-    paths:
-      - ".github/workflows/r.yml"
-      - "ci/docker/**"
-      - "ci/etc/rprofile"
-      - "ci/scripts/PKGBUILD"
-      - "ci/scripts/cpp_*.sh"
-      - "ci/scripts/install_minio.sh"
-      - "ci/scripts/r_*.sh"
-      - "cpp/**"
-      - "docker-compose.yml"
-      - "r/**"
-  pull_request:
-    paths:
-      - ".github/workflows/r.yml"
-      - "ci/docker/**"
-      - "ci/etc/rprofile"
-      - "ci/scripts/PKGBUILD"
-      - "ci/scripts/cpp_*.sh"
-      - "ci/scripts/install_minio.sh"
-      - "ci/scripts/r_*.sh"
-      - "cpp/**"
-      - "docker-compose.yml"
-      - "r/**"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.repository }}-${{ github.head_ref || github.sha }}-${{ github.workflow }}

@@ -1010,6 +1010,8 @@ services:
     #   PYARROW_VERSION: The pyarrow version for sdist such as "3.0.0"
     image: ${REPO}:python-sdist
     build:
+      args:
+        pip_index_url: ${PIP_INDEX_URL:-https://pypi.org/simple}
       context: .
       dockerfile: ci/docker/python-sdist.dockerfile
       cache_from:
@@ -1064,6 +1066,8 @@ services:
         vcpkg: ${VCPKG}
         python: ${PYTHON}
         manylinux: 2014
+        vcpkg_binary_sources: ${VCPKG_BINARY_SOURCES:-}
+        pip_index_url: ${PIP_INDEX_URL:-https://pypi.org/simple}
       context: .
       dockerfile: ci/docker/python-wheel-manylinux.dockerfile
       cache_from:
@@ -1087,6 +1091,8 @@ services:
         vcpkg: ${VCPKG}
         python: ${PYTHON}
         manylinux: 2_28
+        vcpkg_binary_sources: ${VCPKG_BINARY_SOURCES:-}
+        pip_index_url: ${PIP_INDEX_URL:-https://pypi.org/simple}
       context: .
       dockerfile: ci/docker/python-wheel-manylinux.dockerfile
       cache_from:
@@ -1115,6 +1121,7 @@ services:
       args:
         arch: ${ARCH}
         python: ${PYTHON}
+        pip_index_url: ${PIP_INDEX_URL:-https://pypi.org/simple}
       context: .
       dockerfile: ci/docker/python-wheel-manylinux-test.dockerfile
       cache_from:
